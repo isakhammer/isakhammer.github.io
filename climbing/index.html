@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Klatring – Isak Hammer</title>
     <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="route-photos.css"><script defer src="route-photos.js"></script>
 </head>
 <body>
     <header class="site-header">
@@ -44,7 +45,7 @@
         <section class="hero" id="stetind">
             <div class="hero-image-wrap">
                 <!-- Use one of your best images here -->
-                <img src="stetind_normalveien/IMG_9098.jpg" alt="Stetind seen from the approach">
+                <a href="stetind_normalveien/IMG_9098.jpg" class="inspect-photo"><img src="stetind_normalveien/IMG_9098.jpg" alt="Stetind seen from the approach"><span class="inspect-label">Inspect route photo</span></a>
             </div>
             <div class="hero-text">
                 <h2>Climbing Stetind</h2>
@@ -57,8 +58,7 @@
         <section class="gallery-section">
             <h2>Photo gallery</h2>
             <p class="gallery-intro">
-                Use the arrows or dots to move through the slideshow.  
-                Update the image files in the HTML to match your own photos.
+                Select a photo to zoom in and inspect the route.
             </p>
 
             <div class="slideshow">
@@ -108,7 +108,11 @@
             img.src = basePath + file;
             img.alt = "Stetind photo " + (index + 1);
 
-            slide.appendChild(img);
+            const original = document.createElement("a");
+            original.className = "inspect-photo";
+            original.href = basePath + file;
+            original.appendChild(img);
+            slide.appendChild(original);
             slidesContainer.appendChild(slide);
 
             const dot = document.createElement("button");
