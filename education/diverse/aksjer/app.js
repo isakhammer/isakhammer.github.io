@@ -126,6 +126,7 @@ const milestones = {TSLA:[
   ["2022-08-25","Aksjesplitt · 3 for 1","https://ir.tesla.com/press-release/tesla-announces-three-one-stock-split"]
 ]};
 let measuring=false, samples=[];
+let gesture=null;
 function drawYearRuler(){
   const ruler=el("yearRuler");
   ruler.replaceChildren();
@@ -160,11 +161,11 @@ function drawYearRuler(){
 }
 function updateMeasurement(){
   el("measure").setAttribute("aria-pressed",String(measuring));
-  if(!measuring){el("reading").textContent="";return;}
+  if(!measuring){el("reading").textContent="Dra i grafen for å måle kursendringen.";return;}
   const sorted=[...samples].sort((a,b)=>a.date.localeCompare(b.date));
   const point=r=>r.date+" · "+number.format(r.price)+" USD"+(r.open?" (foreløpig)":"");
   el("reading").textContent=sorted.length===2 ? point(sorted[0])+" → "+point(sorted[1])+" · "+pct(sorted[1].price/sorted[0].price-1) :
-    sorted.length ? point(sorted[0])+" · Velg andre punkt" : "Velg to punkter i grafen.";
+    sorted.length ? point(sorted[0])+" · Velg andre punkt" : "Dra i grafen eller velg to punkter.";
 }
 el("measure").onclick=()=>{measuring=!measuring;samples=[];render();};
 function render() {
@@ -218,6 +219,10 @@ function render() {
     link.href=url;link.textContent=date+" · "+label;li.append(link);el("eventList").append(li);
     el("events").hidden=false;
   }
+  if(samples.length===2){
+    const positions=samples.map(r=>x(visible.indexOf(r)));
+    add("rect",{x:Math.min(...positions),y:20,width:Math.abs(positions[1]-positions[0]),height:245,fill:"#007884",opacity:.10,"pointer-events":"none"});
+  }
   for(const r of samples){
     const i=visible.indexOf(r);
     if(i>=0)add("circle",{cx:x(i),cy:y(r.price),r:5,fill:"#fff",stroke:"#173e50","stroke-width":2,"data-row":i});
@@ -236,7 +241,7 @@ function range(years) {
 }
 async function load() {
   const symbol=company.value, path="data/"+symbol+".csv";
-  samples=[];measuring=false;rows=[];drawYearRuler();render();
+  gesture=null;samples=[];measuring=false;rows=[];drawYearRuler();render();
   startHandle.disabled=endHandle.disabled=true;
   el("history").removeAttribute("d");
   el("startCaption").textContent=el("endCaption").textContent="";
@@ -285,16 +290,58 @@ function showTip(event){
   tip.style.left=Math.max(0,left+tip.offsetWidth+15<bounds.width?left+12:left-tip.offsetWidth-12)+"px";
   tip.style.top=Math.max(0,Math.min(bounds.height-tip.offsetHeight,top-tip.offsetHeight-8))+"px";
 }
-chart.onpointermove=chart.onpointerdown=showTip;
-chart.onclick=event=>{
-  if(!measuring || !visible.length)return;
-  const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(chart.getScreenCTM().inverse());
-  if(p.x<65 || p.x>885 || p.y<10 || p.y>270)return;
-  const index=event.target.dataset.row ?? Math.round((p.x-70)/810*(visible.length-1));
-  if(samples.length===2)samples=[];
-  samples.push(visible[Math.max(0,Math.min(visible.length-1,index))]);
-  render();
+function chartPoint(event){
+  return new DOMPoint(event.clientX,event.clientY).matrixTransform(chart.getScreenCTM().inverse());
+}
+function indexAt(x){
+  return Math.max(0,Math.min(visible.length-1,Math.round((x-70)/810*(visible.length-1))));
+}
+chart.onpointerdown=event=>{
+  if(gesture || !visible.length || event.button!==0 || !event.isPrimary)return;
+  const point=chartPoint(event);
+  if(point.x<65 || point.x>885 || point.y<10 || point.y>270)return;
+  gesture={id:event.pointerId,start:Number(event.target.dataset.row ?? indexAt(point.x)),clientX:event.clientX,dragging:false};
+  chart.setPointerCapture(event.pointerId);
+  showTip(event);
 };
-chart.onpointerleave=()=>{el("tip").hidden=true;};
+function trackMeasurement(event){
+  if(!gesture || gesture.id!==event.pointerId)return;
+  if(!gesture.dragging && Math.abs(event.clientX-gesture.clientX)<3)return;
+  gesture.dragging=true;
+  const end=indexAt(chartPoint(event).x);
+  if(gesture.end===end)return;
+  gesture.end=end;
+  const [a,b]=[gesture.start,end].sort((a,b)=>a-b);
+  const tip=el("tip"), bounds=chart.parentElement.getBoundingClientRect();
+  tip.hidden=false;
+  tip.textContent=pct(visible[b].price/visible[a].price-1)+" · "+visible[a].date+" → "+visible[b].date;
+  tip.style.left=Math.max(0,Math.min(bounds.width-tip.offsetWidth,event.clientX-bounds.left+10))+"px";
+  tip.style.top=Math.max(0,Math.min(bounds.height-tip.offsetHeight,event.clientY-bounds.top-tip.offsetHeight-8))+"px";
+  let band=el("dragBand");
+  if(!band){
+    band=document.createElementNS("http://www.w3.org/2000/svg","rect");
+    band.id="dragBand";band.setAttribute("y",20);band.setAttribute("height",245);
+    band.setAttribute("fill","#007884");band.setAttribute("opacity",".15");
+    band.setAttribute("pointer-events","none");chart.append(band);
+  }
+  const step=810/Math.max(1,visible.length-1);
+  band.setAttribute("x",70+a*step);band.setAttribute("width",(b-a)*step);
+}
+chart.onpointermove=event=>{if(gesture)trackMeasurement(event);else showTip(event);};
+chart.onpointerup=event=>{
+  if(!gesture || gesture.id!==event.pointerId)return;
+  trackMeasurement(event);
+  if(gesture.dragging){
+    measuring=true;samples=[visible[gesture.start],visible[gesture.end]];
+  }else if(measuring){
+    if(samples.length===2)samples=[];
+    samples.push(visible[gesture.start]);
+  }
+  gesture=null;render();
+};
+chart.onlostpointercapture=chart.onpointercancel=()=>{
+  if(gesture){gesture=null;render();}
+};
+chart.onpointerleave=()=>{if(!gesture)el("tip").hidden=true;};
 new ResizeObserver(()=>{if(rows.length){drawYearRuler();render();}}).observe(chart);
 load();

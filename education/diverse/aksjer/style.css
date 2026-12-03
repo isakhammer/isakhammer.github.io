@@ -14,3 +14,5 @@
 .navigator{height:34px}.navigator input::-webkit-slider-thumb{height:29px}.navigator input::-moz-range-thumb{height:23px}.navigator.near input::-webkit-slider-thumb{height:17px}.navigator.near input::-moz-range-thumb{height:12px}
 #yearRuler{position:relative;margin:0 10px;height:34px}#yearRuler span{position:absolute;top:0;height:5px;border-left:1px solid #7b909a}#yearRuler button{position:absolute;top:4px;transform:translateX(-50%);font-size:14px;line-height:1.4;padding:3px 2px;background:none;border:0;color:#325365}#yearRuler button:hover{text-decoration:underline;background:#e4f0f2}
 .measure{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.measure span{font-size:.9rem}#events{margin:12px 0}#events summary{cursor:pointer;color:#61438e}
+
+#chart{touch-action:pan-y;user-select:none;-webkit-user-select:none}
