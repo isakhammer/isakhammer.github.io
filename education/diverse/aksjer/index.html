@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aksjekurser · Isak Hammer</title><link rel="stylesheet" href="style.css?v=crash2">
+<title>Aksjekurser · Isak Hammer</title><link rel="stylesheet" href="style.css?v=timeline3">
 <main><a href="../../#diverse">Til undervisning</a><h1>Aksjekurser</h1>
 <div class="tools"><label>Selskap<select id="company"></select></label><label>Fra<input type="date" id="from"></label><label>Til<input type="date" id="to"></label>
 <div class="ranges" aria-label="Tidsrom"><button data-years="1">1 år</button><button data-years="5">5 år</button><button data-years="0">Hele perioden</button></div></div>
@@ -9,15 +9,16 @@
 <label>Fra høyeste sluttkurs siste <select id="window"><option value="1">1 handelsdag</option><option value="5">5 handelsdager</option><option value="21" selected>21 handelsdager</option><option value="63">63 handelsdager</option></select></label>
 <label><input type="checkbox" id="marks" checked> Vis krakkstart</label></div>
 <p class="note">Prikken viser første dag fallet når grensen. Et nytt krakk kan telles når fallet har vært under grensen igjen.</p>
-<div class="plot"><svg id="chart" viewBox="0 0 900 310" role="img" aria-label="Historisk sluttkurs"></svg><div id="tip" hidden></div></div><div id="axisName">År</div>
+<div class="measure"><button id="measure" aria-pressed="false">Mål kursendring</button> <span id="reading" aria-live="polite"></span></div><div class="plot"><svg id="chart" viewBox="0 0 900 310" role="img" aria-label="Historisk sluttkurs"></svg><div id="tip" hidden></div></div><div id="axisName">År</div>
 <div class="navigator" role="group" aria-label="Velg tidsrom i grafen">
 <svg id="overview" viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true"><path id="history"></path></svg>
 <div class="window"></div>
 <input type="range" id="startHandle" aria-label="Startdato i grafen" min="0" max="100" value="0" disabled>
 <input type="range" id="endHandle" aria-label="Sluttdato i grafen" min="0" max="100" value="100" disabled>
-</div><div class="navigator-caption"><span id="startCaption"></span><span>Dra håndtakene for å velge periode</span><span id="endCaption"></span></div>
+</div><div id="yearRuler" aria-label="Velg kalenderår"></div><div class="navigator-caption"><span id="startCaption"></span><span>Dra håndtakene for å velge periode</span><span id="endCaption"></span></div>
 <p id="detail" aria-live="polite"></p>
+<details id="events" hidden><summary>Utvalgte selskapshendelser i perioden</summary><ul id="eventList"></ul></details>
 <div class="metrics"><div>Kursendring<strong id="gain">–</strong></div><div>Største dagsfall<strong id="worst">–</strong></div><div>Krakk som startet i perioden<strong id="count">–</strong></div></div>
 </section>
 <a id="download" download>Last ned CSV</a><p>Nøkkeltallene bruker avsluttede handelsdager og splittjusterte kurser uten reinvestert utbytte.</p><footer>Datakilde: <a id="source">Yahoo Finance</a> · Øyeblikksbilde 3. desember 2026. Siste kurs denne dagen er foreløpig.</footer>
-</main><script src="app.js?v=crash2"></script></html>
+</main><script src="app.js?v=timeline3"></script></html>

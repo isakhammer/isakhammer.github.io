@@ -108,9 +108,60 @@ function drawDateAxis(add,x) {
     }
   }
 }
+const milestones = {TSLA:[
+  ["2016-11-21","Oppkjøpet av SolarCity ble fullført","https://www.sec.gov/Archives/edgar/data/1318605/000156459017003118/tsla-10k_20161231.htm"],
+  ["2020-08-31","Aksjesplitt · 5 for 1","https://ir.tesla.com/press-release/tesla-announces-five-one-stock-split"],
+  ["2022-08-25","Aksjesplitt · 3 for 1","https://ir.tesla.com/press-release/tesla-announces-three-one-stock-split"]
+]};
+let measuring=false, samples=[];
+function drawYearRuler(){
+  const ruler=el("yearRuler");
+  ruler.replaceChildren();
+  if(!rows.length)return;
+  const first=rows[0].date, last=rows.at(-1).date;
+  const start=Number(first.slice(0,4)), end=Number(last.slice(0,4));
+  const width=ruler.clientWidth, span=day(last)-day(first)||1;
+  const step=[1,2,5,10,20,50].find(n=>n*width/Math.max(1,end-start)>=48)||100;
+  let rightEdge=-100;
+  for(let year=start;year<=end;year++){
+    const date=year+"-01-01";
+    const fraction=Math.max(0,(day(date)-day(first))/span);
+    const tick=document.createElement("span");
+    tick.style.left=(fraction*100)+"%";
+    ruler.append(tick);
+    const pos=Math.max(19,Math.min(width-19,fraction*width));
+    if(year!==start && year!==end && (year%step || pos+42>width-19))continue;
+    if(pos-rightEdge<20)continue;
+    const button=document.createElement("button");
+    button.textContent=year;
+    button.title="Vis "+year;
+    button.style.left=pos+"px";
+    button.onclick=()=>{
+      activeRange=null;
+      from.value=date<first?first:date;
+      to.value=year+"-12-31">last?last:year+"-12-31";
+      render();
+    };
+    ruler.append(button);
+    rightEdge=pos+19;
+  }
+}
+function updateMeasurement(){
+  el("measure").setAttribute("aria-pressed",String(measuring));
+  if(!measuring){el("reading").textContent="";return;}
+  const sorted=[...samples].sort((a,b)=>a.date.localeCompare(b.date));
+  const point=r=>r.date+" · "+number.format(r.price)+" USD"+(r.open?" (foreløpig)":"");
+  el("reading").textContent=sorted.length===2 ? point(sorted[0])+" → "+point(sorted[1])+" · "+pct(sorted[1].price/sorted[0].price-1) :
+    sorted.length ? point(sorted[0])+" · Velg andre punkt" : "Velg to punkter i grafen.";
+}
+el("measure").onclick=()=>{measuring=!measuring;samples=[];render();};
 function render() {
   el("tip").hidden=true;
   syncOverview();
+  samples=samples.filter(r=>r.date>=from.value && r.date<=to.value);
+  updateMeasurement();
+  el("eventList").replaceChildren();
+  el("events").hidden=true;
   ranges.forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.years)===activeRange));
   visible = rows.filter(r=>r.date>=from.value && r.date<=to.value);
   chart.replaceChildren();
@@ -144,6 +195,20 @@ function render() {
     if(r.open || visible.length===1 || (el("marks").checked && r.crash))
       add("circle",{cx:x(i),cy:y(r.price),r:3.5,"data-row":i,fill:r.open?"#6954ae":r.crash?"#b74621":"#007884"});
   });
+  for(const [date,label,url] of milestones[company.value]||[]){
+    const i=visible.findIndex(r=>r.date===date);
+    if(i<0)continue;
+    const attrs={"data-row":i,"data-event":label};
+    add("line",{x1:x(i),x2:x(i),y1:20,y2:265,stroke:"#7152a3","stroke-dasharray":"3 4",...attrs});
+    add("rect",{x:x(i)-5,y:20,width:10,height:10,fill:"#7152a3",...attrs});
+    const li=document.createElement("li"),link=document.createElement("a");
+    link.href=url;link.textContent=date+" · "+label;li.append(link);el("eventList").append(li);
+    el("events").hidden=false;
+  }
+  for(const r of samples){
+    const i=visible.indexOf(r);
+    if(i>=0)add("circle",{cx:x(i),cy:y(r.price),r:5,fill:"#fff",stroke:"#173e50","stroke-width":2,"data-row":i});
+  }
   drawDateAxis(add,x);
   el("detail").textContent="";
 }
@@ -158,7 +223,7 @@ function range(years) {
 }
 async function load() {
   const symbol=company.value, path="data/"+symbol+".csv";
-  rows=[];render();
+  samples=[];measuring=false;rows=[];drawYearRuler();render();
   startHandle.disabled=endHandle.disabled=true;
   el("history").removeAttribute("d");
   el("startCaption").textContent=el("endCaption").textContent="";
@@ -178,7 +243,7 @@ async function load() {
       return {date:fields[0],price,change,open:fields[7]==="provisional"};
     });
     for(const field of [from,to]) {field.min=rows[0].date;field.max=rows.at(-1).date;}
-    classifyCrashes();prepareOverview();range(0);
+    classifyCrashes();prepareOverview();drawYearRuler();range(0);
   } catch {if(company.value===symbol) el("detail").textContent="Kunne ikke laste kursene. Prøv igjen.";}
 }
 company.onchange=load;
@@ -194,6 +259,11 @@ function showTip(event){
   const index=event.target.dataset.row ?? Math.round((p.x-70)/810*(visible.length-1));
   const row=visible[Math.max(0,Math.min(visible.length-1,index))];
   const lines=[row.date,number.format(row.price)+" USD"+(row.open?" · foreløpig":"")];
+  if(event.target.dataset.event) lines.push(event.target.dataset.event);
+  if(measuring && samples.length===1){
+    const [a,b]=[samples[0],row].sort((a,b)=>a.date.localeCompare(b.date));
+    lines.push("Kursendring · "+pct(b.price/a.price-1));
+  }
   if(row.crash) lines.push("Krakkstart · fall på "+pct(row.drop));
   tip.textContent=lines.join("\n");
   tip.hidden=false;
@@ -203,6 +273,15 @@ function showTip(event){
   tip.style.top=Math.max(0,Math.min(bounds.height-tip.offsetHeight,top-tip.offsetHeight-8))+"px";
 }
 chart.onpointermove=chart.onpointerdown=showTip;
+chart.onclick=event=>{
+  if(!measuring || !visible.length)return;
+  const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(chart.getScreenCTM().inverse());
+  if(p.x<65 || p.x>885 || p.y<10 || p.y>270)return;
+  const index=event.target.dataset.row ?? Math.round((p.x-70)/810*(visible.length-1));
+  if(samples.length===2)samples=[];
+  samples.push(visible[Math.max(0,Math.min(visible.length-1,index))]);
+  render();
+};
 chart.onpointerleave=()=>{el("tip").hidden=true;};
-new ResizeObserver(()=>{if(rows.length) render();}).observe(chart);
+new ResizeObserver(()=>{if(rows.length){drawYearRuler();render();}}).observe(chart);
 load();
