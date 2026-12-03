@@ -125,7 +125,6 @@ const milestones = {TSLA:[
   ["2020-08-31","Aksjesplitt · 5 for 1","https://ir.tesla.com/press-release/tesla-announces-five-one-stock-split"],
   ["2022-08-25","Aksjesplitt · 3 for 1","https://ir.tesla.com/press-release/tesla-announces-three-one-stock-split"]
 ]};
-let measuring=false, samples=[];
 let gesture=null;
 function drawYearRuler(){
   const ruler=el("yearRuler");
@@ -177,20 +176,9 @@ function measurementSummary(first,last){
   const change=last.price/first.price-1;
   return duration.join(" og ")+" · "+(change>0?"+":"")+pct(change);
 }
-function updateMeasurement(){
-  el("measure").setAttribute("aria-pressed",String(measuring));
-  if(!measuring){el("reading").textContent="Dra i grafen for å måle kursendringen.";return;}
-  const sorted=[...samples].sort((a,b)=>a.date.localeCompare(b.date));
-  const point=r=>r.date+" · "+number.format(r.price)+" USD"+(r.open?" (foreløpig)":"");
-  el("reading").textContent=sorted.length===2 ? point(sorted[0])+" → "+point(sorted[1])+" · "+measurementSummary(sorted[0],sorted[1]) :
-    sorted.length ? point(sorted[0])+" · Velg andre punkt" : "Dra i grafen eller velg to punkter.";
-}
-el("measure").onclick=()=>{measuring=!measuring;samples=[];render();};
 function render() {
   el("tip").hidden=true;
   syncOverview();
-  samples=samples.filter(r=>r.date>=from.value && r.date<=to.value);
-  updateMeasurement();
   el("eventList").replaceChildren();
   el("events").hidden=true;
   ranges.forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.years)===activeRange));
@@ -237,14 +225,6 @@ function render() {
     link.href=url;link.textContent=date+" · "+label;li.append(link);el("eventList").append(li);
     el("events").hidden=false;
   }
-  if(samples.length===2){
-    const positions=samples.map(r=>x(visible.indexOf(r)));
-    add("rect",{x:Math.min(...positions),y:20,width:Math.abs(positions[1]-positions[0]),height:245,fill:"#007884",opacity:.10,"pointer-events":"none"});
-  }
-  for(const r of samples){
-    const i=visible.indexOf(r);
-    if(i>=0)add("circle",{cx:x(i),cy:y(r.price),r:5,fill:"#fff",stroke:"#173e50","stroke-width":2,"data-row":i});
-  }
   drawDateAxis(add,x);
   el("detail").textContent="";
 }
@@ -259,7 +239,7 @@ function range(years) {
 }
 async function load() {
   const symbol=company.value, path="data/"+symbol+".csv";
-  gesture=null;samples=[];measuring=false;rows=[];drawYearRuler();render();
+  gesture=null;rows=[];drawYearRuler();render();
   startHandle.disabled=endHandle.disabled=true;
   el("history").removeAttribute("d");
   el("startCaption").textContent=el("endCaption").textContent="";
@@ -296,10 +276,6 @@ function showTip(event){
   const row=visible[Math.max(0,Math.min(visible.length-1,index))];
   const lines=[row.date,number.format(row.price)+" USD"+(row.open?" · foreløpig":"")];
   if(event.target.dataset.event) lines.push(event.target.dataset.event);
-  if(measuring && samples.length===1){
-    const [a,b]=[samples[0],row].sort((a,b)=>a.date.localeCompare(b.date));
-    lines.push(measurementSummary(a,b));
-  }
   if(row.crash) lines.push("Krakkstart · fall på "+pct(row.drop));
   tip.textContent=lines.join("\n");
   tip.hidden=false;
@@ -318,6 +294,7 @@ chart.onpointerdown=event=>{
   if(gesture || !visible.length || event.button!==0 || !event.isPrimary)return;
   const point=chartPoint(event);
   if(point.x<65 || point.x>885 || point.y<10 || point.y>270)return;
+  el("dragBand")?.remove();
   gesture={id:event.pointerId,start:Number(event.target.dataset.row ?? indexAt(point.x)),clientX:event.clientX,dragging:false};
   chart.setPointerCapture(event.pointerId);
   showTip(event);
@@ -327,12 +304,12 @@ function trackMeasurement(event){
   if(!gesture.dragging && Math.abs(event.clientX-gesture.clientX)<3)return;
   gesture.dragging=true;
   const end=indexAt(chartPoint(event).x);
-  if(gesture.end===end)return;
   gesture.end=end;
   const [a,b]=[gesture.start,end].sort((a,b)=>a-b);
   const tip=el("tip"), bounds=chart.parentElement.getBoundingClientRect();
   tip.hidden=false;
-  tip.textContent=measurementSummary(visible[a],visible[b])+"\n"+visible[a].date+" → "+visible[b].date;
+  const point=row=>row.date+" · "+number.format(row.price)+" USD"+(row.open?" (foreløpig)":"");
+  tip.textContent=[measurementSummary(visible[a],visible[b]),point(visible[a]),point(visible[b])].join("\n");
   tip.style.left=Math.max(0,Math.min(bounds.width-tip.offsetWidth,event.clientX-bounds.left+10))+"px";
   tip.style.top=Math.max(0,Math.min(bounds.height-tip.offsetHeight,event.clientY-bounds.top-tip.offsetHeight-8))+"px";
   let band=el("dragBand");
@@ -345,21 +322,15 @@ function trackMeasurement(event){
   const step=810/Math.max(1,visible.length-1);
   band.setAttribute("x",70+a*step);band.setAttribute("width",(b-a)*step);
 }
-chart.onpointermove=event=>{if(gesture)trackMeasurement(event);else showTip(event);};
+chart.onpointermove=event=>{if(gesture)trackMeasurement(event);else {el("dragBand")?.remove();showTip(event);}};
 chart.onpointerup=event=>{
   if(!gesture || gesture.id!==event.pointerId)return;
   trackMeasurement(event);
-  if(gesture.dragging){
-    measuring=true;samples=[visible[gesture.start],visible[gesture.end]];
-  }else if(measuring){
-    if(samples.length===2)samples=[];
-    samples.push(visible[gesture.start]);
-  }
-  gesture=null;render();
+  gesture=null;
 };
 chart.onlostpointercapture=chart.onpointercancel=()=>{
   if(gesture){gesture=null;render();}
 };
-chart.onpointerleave=()=>{if(!gesture)el("tip").hidden=true;};
+chart.onpointerleave=()=>{if(!gesture){el("tip").hidden=true;el("dragBand")?.remove();}};
 new ResizeObserver(()=>{if(rows.length){drawYearRuler();render();}}).observe(chart);
 load();
