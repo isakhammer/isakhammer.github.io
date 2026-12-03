@@ -1,4 +1,4 @@
-const companies = {TSLA:"Tesla",AAPL:"Apple",MSFT:"Microsoft",AMZN:"Amazon",GOOGL:"Alphabet",NVDA:"Nvidia",NFLX:"Netflix",SPOT:"Spotify",F:"Ford",KO:"Coca-Cola",WMT:"Walmart",MCD:"McDonald’s",JPM:"JPMorgan Chase"};
+const companies = {TSLA:"Tesla",RKLB:"Rocket Lab",AAPL:"Apple",MSFT:"Microsoft",AMZN:"Amazon",GOOGL:"Alphabet",NVDA:"Nvidia",NFLX:"Netflix",SPOT:"Spotify",F:"Ford",KO:"Coca-Cola",WMT:"Walmart",MCD:"McDonald’s",JPM:"JPMorgan Chase"};
 const el = id => document.getElementById(id);
 const company = el("company"), from = el("from"), to = el("to"), chart = el("chart");
 const ranges = [...document.querySelectorAll("[data-years]")];
@@ -120,7 +120,9 @@ function drawDateAxis(add,x) {
     }
   }
 }
-const milestones = {TSLA:[
+const milestones = {RKLB:[
+  ["2021-08-25","Første handelsdag som RKLB etter fusjonen. Eldre kurser gjelder Vector Acquisition (VACQ).","https://rocketlabcorp.com/updates/rocket-lab-completes-merger-with-vector-acquisition-corporation-to-become-publicly-traded-end-to-end-space-company/"]
+],TSLA:[
   ["2016-11-21","Oppkjøpet av SolarCity ble fullført","https://www.sec.gov/Archives/edgar/data/1318605/000156459017003118/tsla-10k_20161231.htm"],
   ["2020-08-31","Aksjesplitt · 5 for 1","https://ir.tesla.com/press-release/tesla-announces-five-one-stock-split"],
   ["2022-08-25","Aksjesplitt · 3 for 1","https://ir.tesla.com/press-release/tesla-announces-three-one-stock-split"]
