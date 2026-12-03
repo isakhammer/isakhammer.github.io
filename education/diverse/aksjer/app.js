@@ -47,8 +47,24 @@ function setBoundary(field,date) {
 startHandle.oninput=()=>setBoundary(from,isoDay(startHandle.valueAsNumber));
 endHandle.oninput=()=>setBoundary(to,isoDay(endHandle.valueAsNumber));
 
-function describe(r) {
-  el("detail").textContent = r.date+" · "+number.format(r.price)+" USD"+(r.change===null?"":" · "+pct(r.change)+" fra forrige sluttkurs")+(r.open?" · foreløpig":"");
+// Use history before the visible range so moving a date handle cannot invent an event.
+function classifyCrashes() {
+  const sessions=Number(el("window").value);
+  const threshold=el("threshold").valueAsNumber/100;
+  const valid=el("threshold").validity.valid && Number.isFinite(threshold);
+  let previousHit=false;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i];
+    row.drop=null;
+    row.crash=false;
+    if(i<sessions || row.open || !valid) continue;
+    let peak=rows[i-1].price;
+    for(let j=i-sessions;j<i-1;j++) peak=Math.max(peak,rows[j].price);
+    row.drop=1-row.price/peak;
+    const hit=row.drop+1e-12>=threshold;
+    row.crash=hit && !previousHit;
+    previousHit=hit;
+  }
 }
 function drawDateAxis(add,x) {
   const first=visible[0].date, last=visible.at(-1).date;
@@ -63,6 +79,7 @@ function drawDateAxis(add,x) {
     add("line",{x1:position,x2:position,y1:265,y2:272,stroke:"#78909b"});
     add("text",{x:position,y:295,"text-anchor":"middle",fill:"#486174","font-size":compact?23:15},label);
   }
+  el("axisName").textContent=years>=3?"År":"Dato";
   if(years>=3) {
     const step=[1,2,5,10,20,25,50].find(n=>years/n<=capacity) || 100;
     let previous=0;
@@ -92,6 +109,7 @@ function drawDateAxis(add,x) {
   }
 }
 function render() {
+  el("tip").hidden=true;
   syncOverview();
   ranges.forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.years)===activeRange));
   visible = rows.filter(r=>r.date>=from.value && r.date<=to.value);
@@ -100,11 +118,10 @@ function render() {
   if (!visible.length) {el("detail").textContent="Ingen handelsdager i valgt periode.";return;}
   const closed = visible.filter(r=>!r.open);
   const changes = closed.map(r=>r.change).filter(v=>v!==null);
-  const limit = Number(el("threshold").value)/100;
-  const hits = closed.filter(r=>r.change!==null && r.change<=-limit);
+  const hits = closed.filter(r=>r.crash);
   if(closed.length>1) el("gain").textContent=pct(closed.at(-1).price/closed[0].price-1);
   if(changes.length) el("worst").textContent=pct(Math.min(0,...changes));
-  el("count").textContent=hits.length;
+  el("count").textContent=el("threshold").value && el("threshold").validity.valid ? hits.length : "–";
   const hi=Math.max(...visible.map(r=>r.price))*1.03;
   const lo=Math.min(...visible.map(r=>r.price))*.97;
   const x=i=>70+810*i/Math.max(1,visible.length-1);
@@ -124,11 +141,11 @@ function render() {
   visible.forEach((r,i)=>{if(!r.open) points.push(x(i).toFixed(2)+","+y(r.price).toFixed(2));});
   add("polyline",{points:points.join(" "),fill:"none",stroke:"#007884","stroke-width":2});
   visible.forEach((r,i)=>{
-    if(r.open || visible.length===1 || (el("marks").checked && r.change!==null && r.change<=-limit))
-      add("circle",{cx:x(i),cy:y(r.price),r:3.5,fill:r.open?"#6954ae":r.change<=-limit?"#b74621":"#007884"});
+    if(r.open || visible.length===1 || (el("marks").checked && r.crash))
+      add("circle",{cx:x(i),cy:y(r.price),r:3.5,"data-row":i,fill:r.open?"#6954ae":r.crash?"#b74621":"#007884"});
   });
   drawDateAxis(add,x);
-  describe(visible.at(-1));
+  el("detail").textContent="";
 }
 function range(years) {
   if(!rows.length) return;
@@ -161,18 +178,31 @@ async function load() {
       return {date:fields[0],price,change,open:fields[7]==="provisional"};
     });
     for(const field of [from,to]) {field.min=rows[0].date;field.max=rows.at(-1).date;}
-    prepareOverview();range(0);
+    classifyCrashes();prepareOverview();range(0);
   } catch {if(company.value===symbol) el("detail").textContent="Kunne ikke laste kursene. Prøv igjen.";}
 }
 company.onchange=load;
 for(const field of [from,to]) field.onchange=()=>setBoundary(field,field.value);
 for(const b of ranges) b.onclick=()=>range(Number(b.dataset.years));
-el("marks").onchange=el("threshold").onchange=render;
-chart.onpointermove=event=>{
-  if(!visible.length)return;
+el("marks").onchange=render;
+el("window").onchange=el("threshold").oninput=()=>{classifyCrashes();render();};
+function showTip(event){
+  const tip=el("tip");
+  if(!visible.length) return;
   const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(chart.getScreenCTM().inverse());
-  describe(visible[Math.max(0,Math.min(visible.length-1,Math.round((p.x-70)/810*(visible.length-1))))]);
-};
-chart.onpointerleave=()=>{if(visible.length) describe(visible.at(-1));};
+  if(p.x<65 || p.x>885 || p.y<10 || p.y>270){tip.hidden=true;return;}
+  const index=event.target.dataset.row ?? Math.round((p.x-70)/810*(visible.length-1));
+  const row=visible[Math.max(0,Math.min(visible.length-1,index))];
+  const lines=[row.date,number.format(row.price)+" USD"+(row.open?" · foreløpig":"")];
+  if(row.crash) lines.push("Krakkstart · fall på "+pct(row.drop));
+  tip.textContent=lines.join("\n");
+  tip.hidden=false;
+  const bounds=chart.parentElement.getBoundingClientRect();
+  const left=event.clientX-bounds.left, top=event.clientY-bounds.top;
+  tip.style.left=Math.max(0,left+tip.offsetWidth+15<bounds.width?left+12:left-tip.offsetWidth-12)+"px";
+  tip.style.top=Math.max(0,Math.min(bounds.height-tip.offsetHeight,top-tip.offsetHeight-8))+"px";
+}
+chart.onpointermove=chart.onpointerdown=showTip;
+chart.onpointerleave=()=>{el("tip").hidden=true;};
 new ResizeObserver(()=>{if(rows.length) render();}).observe(chart);
 load();

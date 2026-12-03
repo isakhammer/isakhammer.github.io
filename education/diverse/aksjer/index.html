@@ -1,11 +1,15 @@
 <!doctype html>
 <html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aksjekurser · Isak Hammer</title><link rel="stylesheet" href="style.css">
+<title>Aksjekurser · Isak Hammer</title><link rel="stylesheet" href="style.css?v=crash2">
 <main><a href="../../#diverse">Til undervisning</a><h1>Aksjekurser</h1>
 <div class="tools"><label>Selskap<select id="company"></select></label><label>Fra<input type="date" id="from"></label><label>Til<input type="date" id="to"></label>
 <div class="ranges" aria-label="Tidsrom"><button data-years="1">1 år</button><button data-years="5">5 år</button><button data-years="0">Hele perioden</button></div></div>
 <section><header><h2 id="title">Laster kurser …</h2><span>Sluttkurs · USD</span></header>
-<svg id="chart" viewBox="0 0 900 310" role="img" aria-label="Historisk sluttkurs"></svg>
+<div class="rule"><label>Krakkgrense <input id="threshold" type="number" min="0.1" max="100" step="any" value="20"> %</label>
+<label>Fra høyeste sluttkurs siste <select id="window"><option value="1">1 handelsdag</option><option value="5">5 handelsdager</option><option value="21" selected>21 handelsdager</option><option value="63">63 handelsdager</option></select></label>
+<label><input type="checkbox" id="marks" checked> Vis krakkstart</label></div>
+<p class="note">Prikken viser første dag fallet når grensen. Et nytt krakk kan telles når fallet har vært under grensen igjen.</p>
+<div class="plot"><svg id="chart" viewBox="0 0 900 310" role="img" aria-label="Historisk sluttkurs"></svg><div id="tip" hidden></div></div><div id="axisName">År</div>
 <div class="navigator" role="group" aria-label="Velg tidsrom i grafen">
 <svg id="overview" viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true"><path id="history"></path></svg>
 <div class="window"></div>
@@ -13,8 +17,7 @@
 <input type="range" id="endHandle" aria-label="Sluttdato i grafen" min="0" max="100" value="100" disabled>
 </div><div class="navigator-caption"><span id="startCaption"></span><span>Dra håndtakene for å velge periode</span><span id="endCaption"></span></div>
 <p id="detail" aria-live="polite"></p>
-<div class="metrics"><div>Kursendring<strong id="gain">–</strong></div><div>Største dagsfall<strong id="worst">–</strong></div><div>Dager med kursfall over terskelen<strong id="count">–</strong></div></div>
+<div class="metrics"><div>Kursendring<strong id="gain">–</strong></div><div>Største dagsfall<strong id="worst">–</strong></div><div>Krakk som startet i perioden<strong id="count">–</strong></div></div>
 </section>
-<div class="tools"><label>Kursfall på minst<select id="threshold"><option>5</option><option selected>10</option><option>15</option><option>20</option></select> %</label><label><input type="checkbox" id="marks" checked> Vis fall i grafen</label><a id="download" download>Last ned CSV</a></div>
-<p>Fall måles fra forrige handelsdags sluttkurs. Nøkkeltallene bruker avsluttede handelsdager og splittjusterte kurser uten reinvestert utbytte.</p><footer>Datakilde: <a id="source">Yahoo Finance</a> · Øyeblikksbilde 3. desember 2026. Siste kurs denne dagen er foreløpig.</footer>
-</main><script src="app.js"></script></html>
+<a id="download" download>Last ned CSV</a><p>Nøkkeltallene bruker avsluttede handelsdager og splittjusterte kurser uten reinvestert utbytte.</p><footer>Datakilde: <a id="source">Yahoo Finance</a> · Øyeblikksbilde 3. desember 2026. Siste kurs denne dagen er foreløpig.</footer>
+</main><script src="app.js?v=crash2"></script></html>
