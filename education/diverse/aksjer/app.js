@@ -82,8 +82,12 @@ function drawDateAxis(add,x) {
   const compact=width<520;
   const monthLabel=new Intl.DateTimeFormat("nb-NO",{month:"short",timeZone:"UTC"});
   const shortDate=new Intl.DateTimeFormat("nb-NO",{day:"numeric",month:"short",timeZone:"UTC"});
+  let previousRight = -Infinity;
   function tick(index,label) {
     const position=x(index);
+    const halfWidth=String(label).length*(compact?23:15)*0.34;
+    if(position-halfWidth<previousRight+8)return;
+    previousRight=position+halfWidth;
     add("line",{x1:position,x2:position,y1:265,y2:272,stroke:"#78909b"});
     add("text",{x:position,y:295,"text-anchor":"middle",fill:"#486174","font-size":compact?23:15},label);
   }
