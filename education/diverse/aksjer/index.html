@@ -6,6 +6,12 @@
 <div class="ranges" aria-label="Tidsrom"><button data-years="1">1 år</button><button data-years="5">5 år</button><button data-years="0">Hele perioden</button></div></div>
 <section><header><h2 id="title">Laster kurser …</h2><span>Sluttkurs · USD</span></header>
 <svg id="chart" viewBox="0 0 900 310" role="img" aria-label="Historisk sluttkurs"></svg>
+<div class="navigator" role="group" aria-label="Velg tidsrom i grafen">
+<svg id="overview" viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true"><path id="history"></path></svg>
+<div class="window"></div>
+<input type="range" id="startHandle" aria-label="Startdato i grafen" min="0" max="100" value="0" disabled>
+<input type="range" id="endHandle" aria-label="Sluttdato i grafen" min="0" max="100" value="100" disabled>
+</div><div class="navigator-caption"><span id="startCaption"></span><span>Dra håndtakene for å velge periode</span><span id="endCaption"></span></div>
 <p id="detail" aria-live="polite"></p>
 <div class="metrics"><div>Kursendring<strong id="gain">–</strong></div><div>Største dagsfall<strong id="worst">–</strong></div><div>Dager med kursfall over terskelen<strong id="count">–</strong></div></div>
 </section>

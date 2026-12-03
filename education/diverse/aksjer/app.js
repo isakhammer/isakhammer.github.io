@@ -7,10 +7,51 @@ const pct = value => number.format(100 * value) + " %";
 let rows = [], visible = [], activeRange = 0;
 for (const [symbol,name] of Object.entries(companies)) company.add(new Option(name+" ("+symbol+")",symbol));
 
+const startHandle = el("startHandle"), endHandle = el("endHandle");
+const navigatorBox = startHandle.parentElement;
+const day = date => Date.parse(date+"T00:00:00Z") / 86400000;
+const isoDay = value => new Date(value*86400000).toISOString().slice(0,10);
+
+function prepareOverview() {
+  const first = day(rows[0].date), last = day(rows.at(-1).date);
+  const prices = rows.map(row=>row.price);
+  const low = Math.min(...prices), span = Math.max(...prices)-low || 1;
+  const path = rows.map((row,index)=>{
+    const x = 1000*(day(row.date)-first)/(last-first || 1);
+    const y = 53-50*(row.price-low)/span;
+    return (index?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);
+  });
+  el("history").setAttribute("d",path.join(" "));
+  for(const handle of [startHandle,endHandle]){
+    handle.min=first;handle.max=last;handle.disabled=false;
+  }
+}
+function syncOverview() {
+  if(!rows.length) return;
+  const min = Number(startHandle.min), span = Number(startHandle.max)-min || 1;
+  startHandle.value=day(from.value); endHandle.value=day(to.value);
+  navigatorBox.style.setProperty("--left",100*(startHandle.value-min)/span+"%");
+  navigatorBox.style.setProperty("--right",100*(endHandle.max-endHandle.value)/span+"%");
+  startHandle.style.zIndex = Number(startHandle.value)===Number(startHandle.max) ? "2" : "";
+  for(const [handle,field,label] of [[startHandle,from,"startCaption"],[endHandle,to,"endCaption"]]){
+    el(label).textContent=field.value;handle.setAttribute("aria-valuetext",field.value);
+  }
+}
+function setBoundary(field,date) {
+  if(!rows.length) return;
+  const lower = field===from ? rows[0].date : from.value;
+  const upper = field===to ? rows.at(-1).date : to.value;
+  field.value = !date || date<lower ? lower : date>upper ? upper : date;
+  activeRange=null;render();
+}
+startHandle.oninput=()=>setBoundary(from,isoDay(startHandle.valueAsNumber));
+endHandle.oninput=()=>setBoundary(to,isoDay(endHandle.valueAsNumber));
+
 function describe(r) {
   el("detail").textContent = r.date+" · "+number.format(r.price)+" USD"+(r.change===null?"":" · "+pct(r.change)+" fra forrige sluttkurs")+(r.open?" · foreløpig":"");
 }
 function render() {
+  syncOverview();
   ranges.forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.years)===activeRange));
   visible = rows.filter(r=>r.date>=from.value && r.date<=to.value);
   chart.replaceChildren();
@@ -61,6 +102,9 @@ function range(years) {
 async function load() {
   const symbol=company.value, path="data/"+symbol+".csv";
   rows=[];render();
+  startHandle.disabled=endHandle.disabled=true;
+  el("history").removeAttribute("d");
+  el("startCaption").textContent=el("endCaption").textContent="";
   el("title").textContent=companies[symbol];
   el("detail").textContent="Laster kurser …";
   el("download").href=path;el("source").href="https://finance.yahoo.com/quote/"+symbol+"/history/";
@@ -77,11 +121,11 @@ async function load() {
       return {date:fields[0],price,change,open:fields[7]==="provisional"};
     });
     for(const field of [from,to]) {field.min=rows[0].date;field.max=rows.at(-1).date;}
-    range(0);
+    prepareOverview();range(0);
   } catch {if(company.value===symbol) el("detail").textContent="Kunne ikke laste kursene. Prøv igjen.";}
 }
 company.onchange=load;
-for(const field of [from,to]) field.onchange=()=>{activeRange=null;render();};
+for(const field of [from,to]) field.onchange=()=>setBoundary(field,field.value);
 for(const b of ranges) b.onclick=()=>range(Number(b.dataset.years));
 el("marks").onchange=el("threshold").onchange=render;
 chart.onpointermove=event=>{
