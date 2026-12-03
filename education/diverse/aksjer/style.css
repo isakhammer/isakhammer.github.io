@@ -9,3 +9,4 @@
 .navigator input:focus-visible::-webkit-slider-thumb{outline:3px solid #17488a}.navigator input:focus-visible::-moz-range-thumb{outline:3px solid #17488a}
 .navigator-caption{display:flex;justify-content:space-between;gap:8px;margin:6px 0 16px;color:#486174;font-size:.875rem;font-variant-numeric:tabular-nums;text-align:center}
 @media(max-width:520px){.navigator-caption{display:grid;grid-template-columns:1fr 1fr}.navigator-caption span:first-child{text-align:left}.navigator-caption span:last-child{grid-area:1/2;text-align:right}.navigator-caption span:nth-child(2){grid-column:span 2}}
+.navigator.near input{height:50%}.navigator.near #endHandle{top:50%}.navigator.near input::-webkit-slider-thumb{height:24px}.navigator.near input::-moz-range-thumb{height:18px}

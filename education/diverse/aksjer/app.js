@@ -32,7 +32,7 @@ function syncOverview() {
   startHandle.value=day(from.value); endHandle.value=day(to.value);
   navigatorBox.style.setProperty("--left",100*(startHandle.value-min)/span+"%");
   navigatorBox.style.setProperty("--right",100*(endHandle.max-endHandle.value)/span+"%");
-  startHandle.style.zIndex = Number(startHandle.value)===Number(startHandle.max) ? "2" : "";
+  navigatorBox.classList.toggle("near", (endHandle.value-startHandle.value)/span*navigatorBox.clientWidth<22);
   for(const [handle,field,label] of [[startHandle,from,"startCaption"],[endHandle,to,"endCaption"]]){
     el(label).textContent=field.value;handle.setAttribute("aria-valuetext",field.value);
   }
