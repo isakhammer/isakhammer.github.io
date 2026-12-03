@@ -159,12 +159,30 @@ function drawYearRuler(){
     rightEdge=pos+19;
   }
 }
+function measurementSummary(first,last){
+  const start=new Date(first.date+"T00:00:00Z");
+  const end=new Date(last.date+"T00:00:00Z");
+  let years=end.getUTCFullYear()-start.getUTCFullYear();
+  function anniversary(count){
+    const date=new Date(start);
+    date.setUTCFullYear(start.getUTCFullYear()+count);
+    if(date.getUTCMonth()!==start.getUTCMonth()) date.setUTCDate(0);
+    return date;
+  }
+  if(anniversary(years)>end) years--;
+  const days=(end-anniversary(years))/86400000;
+  const duration=[];
+  if(years) duration.push(years+" år");
+  if(days || !years) duration.push(days+(days===1?" dag":" dager"));
+  const change=last.price/first.price-1;
+  return duration.join(" og ")+" · "+(change>0?"+":"")+pct(change);
+}
 function updateMeasurement(){
   el("measure").setAttribute("aria-pressed",String(measuring));
   if(!measuring){el("reading").textContent="Dra i grafen for å måle kursendringen.";return;}
   const sorted=[...samples].sort((a,b)=>a.date.localeCompare(b.date));
   const point=r=>r.date+" · "+number.format(r.price)+" USD"+(r.open?" (foreløpig)":"");
-  el("reading").textContent=sorted.length===2 ? point(sorted[0])+" → "+point(sorted[1])+" · "+pct(sorted[1].price/sorted[0].price-1) :
+  el("reading").textContent=sorted.length===2 ? point(sorted[0])+" → "+point(sorted[1])+" · "+measurementSummary(sorted[0],sorted[1]) :
     sorted.length ? point(sorted[0])+" · Velg andre punkt" : "Dra i grafen eller velg to punkter.";
 }
 el("measure").onclick=()=>{measuring=!measuring;samples=[];render();};
@@ -280,7 +298,7 @@ function showTip(event){
   if(event.target.dataset.event) lines.push(event.target.dataset.event);
   if(measuring && samples.length===1){
     const [a,b]=[samples[0],row].sort((a,b)=>a.date.localeCompare(b.date));
-    lines.push("Kursendring · "+pct(b.price/a.price-1));
+    lines.push(measurementSummary(a,b));
   }
   if(row.crash) lines.push("Krakkstart · fall på "+pct(row.drop));
   tip.textContent=lines.join("\n");
@@ -314,7 +332,7 @@ function trackMeasurement(event){
   const [a,b]=[gesture.start,end].sort((a,b)=>a-b);
   const tip=el("tip"), bounds=chart.parentElement.getBoundingClientRect();
   tip.hidden=false;
-  tip.textContent=pct(visible[b].price/visible[a].price-1)+" · "+visible[a].date+" → "+visible[b].date;
+  tip.textContent=measurementSummary(visible[a],visible[b])+"\n"+visible[a].date+" → "+visible[b].date;
   tip.style.left=Math.max(0,Math.min(bounds.width-tip.offsetWidth,event.clientX-bounds.left+10))+"px";
   tip.style.top=Math.max(0,Math.min(bounds.height-tip.offsetHeight,event.clientY-bounds.top-tip.offsetHeight-8))+"px";
   let band=el("dragBand");
