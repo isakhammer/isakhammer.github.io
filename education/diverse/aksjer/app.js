@@ -50,6 +50,47 @@ endHandle.oninput=()=>setBoundary(to,isoDay(endHandle.valueAsNumber));
 function describe(r) {
   el("detail").textContent = r.date+" · "+number.format(r.price)+" USD"+(r.change===null?"":" · "+pct(r.change)+" fra forrige sluttkurs")+(r.open?" · foreløpig":"");
 }
+function drawDateAxis(add,x) {
+  const first=visible[0].date, last=visible.at(-1).date;
+  const years=Number(last.slice(0,4))-Number(first.slice(0,4));
+  const width=chart.getBoundingClientRect().width || 900;
+  const capacity=Math.max(3,Math.min(16,Math.floor(width/57)));
+  const compact=width<520;
+  const monthLabel=new Intl.DateTimeFormat("nb-NO",{month:"short",timeZone:"UTC"});
+  const shortDate=new Intl.DateTimeFormat("nb-NO",{day:"numeric",month:"short",timeZone:"UTC"});
+  function tick(index,label) {
+    const position=x(index);
+    add("line",{x1:position,x2:position,y1:265,y2:272,stroke:"#78909b"});
+    add("text",{x:position,y:295,"text-anchor":"middle",fill:"#486174","font-size":compact?23:15},label);
+  }
+  if(years>=3) {
+    const step=[1,2,5,10,20,25,50].find(n=>years/n<=capacity) || 100;
+    let previous=0;
+    visible.forEach((row,i)=>{
+      const year=Number(row.date.slice(0,4));
+      if(year!==previous && year%step===0) tick(i,String(year));
+      previous=year;
+    });
+  } else if(day(last)-day(first)>100) {
+    const months=(day(last)-day(first))/30.44;
+    const step=[1,2,3,6,12].find(n=>months/n<=capacity) || 12;
+    let previous="";
+    visible.forEach((row,i)=>{
+      const month=row.date.slice(0,7);
+      if(month!==previous && (Number(month.slice(5))-1)%step===0){
+        const label=month.endsWith("-01") || step===12 ? month.slice(0,4) : monthLabel.format(new Date(row.date));
+        tick(i,label);
+      }
+      previous=month;
+    });
+  } else {
+    const count=Math.min(visible.length,capacity,6);
+    for(let i=0;i<count;i++){
+      const index=Math.round(i*(visible.length-1)/Math.max(1,count-1));
+      tick(index,shortDate.format(new Date(visible[index].date)));
+    }
+  }
+}
 function render() {
   syncOverview();
   ranges.forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.years)===activeRange));
@@ -86,8 +127,7 @@ function render() {
     if(r.open || visible.length===1 || (el("marks").checked && r.change!==null && r.change<=-limit))
       add("circle",{cx:x(i),cy:y(r.price),r:3.5,fill:r.open?"#6954ae":r.change<=-limit?"#b74621":"#007884"});
   });
-  add("text",{x:70,y:300},visible[0].date);
-  if(visible.length>1) add("text",{x:880,y:300,"text-anchor":"end"},visible.at(-1).date);
+  drawDateAxis(add,x);
   describe(visible.at(-1));
 }
 function range(years) {
@@ -134,4 +174,5 @@ chart.onpointermove=event=>{
   describe(visible[Math.max(0,Math.min(visible.length-1,Math.round((p.x-70)/810*(visible.length-1))))]);
 };
 chart.onpointerleave=()=>{if(visible.length) describe(visible.at(-1));};
+new ResizeObserver(()=>{if(rows.length) render();}).observe(chart);
 load();
