@@ -12,13 +12,21 @@ const navigatorBox = startHandle.parentElement;
 const day = date => Date.parse(date+"T00:00:00Z") / 86400000;
 const isoDay = value => new Date(value*86400000).toISOString().slice(0,10);
 
+let logarithmic=false;
+const scalePrice = price => logarithmic ? Math.log(price) : price;
+const unscalePrice = value => logarithmic ? Math.exp(value) : value;
+el("logScale").onclick=()=>{
+  logarithmic=!logarithmic;
+  el("logScale").setAttribute("aria-pressed",String(logarithmic));
+  if(rows.length){prepareOverview();render();}
+};
 function prepareOverview() {
   const first = day(rows[0].date), last = day(rows.at(-1).date);
-  const prices = rows.map(row=>row.price);
+  const prices = rows.map(row=>scalePrice(row.price));
   const low = Math.min(...prices), span = Math.max(...prices)-low || 1;
   const path = rows.map((row,index)=>{
     const x = 1000*(day(row.date)-first)/(last-first || 1);
-    const y = 53-50*(row.price-low)/span;
+    const y = 53-50*(scalePrice(row.price)-low)/span;
     return (index?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);
   });
   el("history").setAttribute("d",path.join(" "));
@@ -176,7 +184,8 @@ function render() {
   const hi=Math.max(...visible.map(r=>r.price))*1.03;
   const lo=Math.min(...visible.map(r=>r.price))*.97;
   const x=i=>70+810*i/Math.max(1,visible.length-1);
-  const y=p=>265-245*(p-lo)/(hi-lo || 1);
+  const bottom=scalePrice(lo), top=scalePrice(hi);
+  const y=p=>265-245*(scalePrice(p)-bottom)/(top-bottom || 1);
   function add(tag, attrs, label) {
     const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
     for(const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);
@@ -184,7 +193,7 @@ function render() {
     chart.append(node);
   }
   for(let i=0;i<5;i++){
-    const price=lo+(hi-lo)*i/4, level=y(price);
+    const price=unscalePrice(bottom+(top-bottom)*i/4), level=y(price);
     add("line",{x1:70,x2:880,y1:level,y2:level,stroke:"#d8e2e6"});
     add("text",{x:62,y:level+5,"text-anchor":"end",fill:"#526673"},number.format(price));
   }
