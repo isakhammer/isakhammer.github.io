@@ -39,10 +39,23 @@
         line: {color,width: 7}, marker: {color,size: 3},
         hovertemplate: name + ' · %{z:.1f} m fra antatt fot<extra></extra>'};
     }
-    await Plotly.newPlot(surface, [mesh, marker, section(0,12,'#ffe08a','Terrengsnitt'),
+    const crest = 11;
+    let length = 0;
+    for (let i = 1; i <= crest; i++) {
+      length += Math.hypot(...['x','y','z'].map(axis => profile[axis][i] - profile[axis][i-1]));
+    }
+    function label(i, text, offset) {
+      return {x: profile.x[i], y: profile.y[i], z: profile.z[i] - zero, text,
+        showarrow: true, ax: 0, ay: offset, arrowcolor: '#ffe08a', arrowhead: 0,
+        bgcolor: '#102527', borderpad: 4, font: {color: '#ffe08a', size: 12}};
+    }
+    const annotations = [label(0,'Antatt fot · 0 m',32),
+      label(5,'≈ ' + Math.round(length) + ' m langs svaet',-38),
+      label(crest,'Antatt kant · +' + Math.round(profile.z[crest]-zero) + ' m',-32)];
+    await Plotly.newPlot(surface, [mesh, marker, section(0,crest+1,'#ffe08a','Terrengsnitt'),
       section(11,16,'#66dbff','Bak kanten')], {
       paper_bgcolor: '#102527', font: {color: '#e1eadf'}, margin: {l: 0,r: 0,b: 0,t: 0},
-      scene: {camera, aspectmode: 'data', xaxis: {title: {text: 'Øst (m)'}},
+      scene: {camera, annotations, aspectmode: 'data', xaxis: {title: {text: 'Øst (m)'}},
         yaxis: {title: {text: 'Nord (m)'}}, zaxis: {title: {text: 'Fra antatt fot (m)'}}}
     }, {responsive: true, displaylogo: false, displayModeBar: false, scrollZoom: true});
   }
